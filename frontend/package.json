@@ -12,7 +12,7 @@
   "dependencies": {
     "@fluentui/react-components": "^9.66.0",
     "@fluentui/react-icons": "^2.0.300",
-    "@microsoft/teams-js": "^2.38.0",
+    "@microsoft/teams-js": "^2.60.0",
     "@tanstack/react-query": "^5.80.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
