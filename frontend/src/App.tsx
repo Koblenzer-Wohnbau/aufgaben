@@ -15,9 +15,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clipboardInput } from "./ai";
 import { api, ApiError } from "./api";
 import { AppContext, type AppData } from "./context";
-import type { AiInput } from "./types";
+import { chaptersFor, GUIDE_ACTIONS, type GuideTopic } from "./guide";
+import type { AiInput, Task } from "./types";
 import { connectLive } from "./realtime";
-import { useRoute } from "./route";
+import { hrefFor, navigate, useRoute } from "./route";
 import { inChannelTab, inTeams, type TeamsInfo } from "./teams";
 import { LoginScreen } from "./components/LoginScreen";
 import { Sidebar } from "./components/Sidebar";
@@ -25,9 +26,11 @@ import { TaskView } from "./components/TaskView";
 import { TrashView } from "./components/TrashView";
 import { TaskDrawer } from "./components/TaskDrawer";
 import { ConfirmDialog, type ConfirmRequest } from "./components/ConfirmDialog";
+import { GuideCoach } from "./components/GuideCoach";
 
 // Selten genutzte Bereiche erst bei Bedarf laden, kleinerer Start-Download.
 const TemplatesView = lazy(() => import("./components/TemplatesView").then((m) => ({ default: m.TemplatesView })));
+const GuideView = lazy(() => import("./components/GuideView").then((m) => ({ default: m.GuideView })));
 const SettingsDialog = lazy(() => import("./components/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
 const ChannelConfig = lazy(() => import("./components/ChannelConfig").then((m) => ({ default: m.ChannelConfig })));
 const AbsenceDialog = lazy(() => import("./components/AbsenceDialog").then((m) => ({ default: m.AbsenceDialog })));
@@ -109,7 +112,14 @@ export function App({ teams }: { teams: TeamsInfo | null }) {
 
 function Shell({ teams }: { teams: TeamsInfo | null }) {
   const styles = useStyles();
-  const route = useRoute();
+  const requestedRoute = useRoute();
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+  let route = requestedRoute;
+  if (requestedRoute.page === "tasks") {
+    if (requestedRoute.view === "aufgaben" && !me.data?.showInbox) route = { page: "tasks", view: "geplant" };
+    if (requestedRoute.view === "vertretung" && !me.data?.absencesEnabled) route = { page: "tasks", view: "zugewiesen" };
+  }
+  const redirect = route !== requestedRoute ? hrefFor(route) : null;
   const queryClient = useQueryClient();
   const toasterId = useId("toaster");
   const { dispatchToast } = useToastController(toasterId);
@@ -118,6 +128,7 @@ function Shell({ teams }: { teams: TeamsInfo | null }) {
   const [navOpen, setNavOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [absenceOpen, setAbsenceOpen] = useState(false);
+  const [tour, setTour] = useState<{ topic: GuideTopic; taskId?: number } | null>(null);
   const [online, setOnline] = useState(true);
   const [taskId, setTaskId] = useState<number | null>(() => {
     if (route.page === "tasks" && route.taskId) return route.taskId;
@@ -125,14 +136,14 @@ function Shell({ teams }: { teams: TeamsInfo | null }) {
     return sub?.startsWith("task-") ? Number(sub.slice(5)) : null;
   });
 
-  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const projects = useQuery({ queryKey: ["projects"], queryFn: api.projects });
   const users = useQuery({ queryKey: ["users"], queryFn: () => api.users() });
   const lists = useQuery({ queryKey: ["lists"], queryFn: api.lists });
 
   useEffect(() => {
-    if (route.page === "tasks" && route.taskId) setTaskId(route.taskId);
-  }, [route]);
+    if (requestedRoute.page === "tasks" && requestedRoute.taskId) setTaskId(requestedRoute.taskId);
+    if (redirect) window.location.replace(redirect);
+  }, [requestedRoute, redirect]);
 
   useEffect(
     () =>
@@ -155,6 +166,13 @@ function Shell({ teams }: { teams: TeamsInfo | null }) {
           if (m.type === "absences") {
             void queryClient.invalidateQueries({ queryKey: ["absences"] });
           }
+          if (m.type === "features") {
+            void queryClient.invalidateQueries({ queryKey: ["admin-features"] });
+            void queryClient.invalidateQueries({ queryKey: ["me"] }).then(() => {
+              void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+              void queryClient.invalidateQueries({ queryKey: ["counts"] });
+            });
+          }
           if (m.type === "verbunden") {
             void queryClient.invalidateQueries();
           }
@@ -171,7 +189,7 @@ function Shell({ teams }: { teams: TeamsInfo | null }) {
         setTaskId(null);
         return;
       }
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || inDialog(e.target)) return;
       if (e.key === "n") {
         const input = document.querySelector<HTMLInputElement>('input[aria-label="Neue Aufgabe"]');
         if (input) {
@@ -286,6 +304,38 @@ function Shell({ teams }: { teams: TeamsInfo | null }) {
   }
 
   const showSidebar = !inChannelTab;
+  const chapters = tour ? chaptersFor(data.me) : [];
+  const chapterIndex = chapters.findIndex((c) => c.id === tour?.topic);
+  const tourChapter = chapters[chapterIndex];
+  const nextChapter = chapterIndex >= 0 ? chapters[chapterIndex + 1] : undefined;
+  const tourInView = showSidebar && route.page === "tasks" && tourChapter;
+  const quickAddTopic = route.page === "tasks" && tourInView && route.view === GUIDE_ACTIONS[tourChapter.id].view
+    && (tourChapter.id === "start" || tourChapter.id === "erfassen" || tourChapter.id === "delegieren")
+    ? tourChapter.id
+    : undefined;
+
+  const startChapter = (topic: GuideTopic, guideTaskId?: number) => {
+    const view = topic === "mail" && data.me.showInbox ? "aufgaben" : GUIDE_ACTIONS[topic].view;
+    setTour({ topic, taskId: guideTaskId });
+    setTaskId(topic === "fristen" ? guideTaskId ?? null : null);
+    setNavOpen(narrow && (topic === "listen" || topic === "finden"));
+    navigate({ page: "tasks", view });
+    if (topic === "mail" || topic === "einstellungen") setSettingsOpen(true);
+    if (topic === "vertretung") setAbsenceOpen(true);
+    if (topic === "ki") openAi();
+  };
+
+  const rememberTourTask = (task: Task) => {
+    if (task.assignee.id === data.me.id) {
+      setTour((current) => current && { ...current, taskId: task.id });
+    }
+  };
+
+  const exitTour = () => {
+    setTour(null);
+    setTaskId(null);
+    navigate({ page: "anleitung", topic: tour?.topic });
+  };
 
   return (
     <AppContext.Provider value={data}>
@@ -311,26 +361,51 @@ function Shell({ teams }: { teams: TeamsInfo | null }) {
               onClick={() => setNavOpen(true)}
             />
           )}
+          {tourInView && (
+            <GuideCoach
+              chapter={tourChapter}
+              next={nextChapter}
+              taskId={tour?.taskId}
+              taskOpen={taskId !== null && taskId === tour?.taskId}
+              hint={tourChapter.id === "mail" && !data.me.mailInboxAddress ? "Das Aufgaben-Postfach ist auf diesem Server noch nicht eingerichtet." : undefined}
+              onOpenTask={setTaskId}
+              onNext={() => nextChapter && startChapter(nextChapter.id, tour?.taskId)}
+              onExit={exitTour}
+            />
+          )}
           <Suspense fallback={<Spinner style={{ marginTop: 48 }} />}>
-            {route.page === "vorlagen" ? (
+            {route.page === "anleitung" ? (
+              <GuideView topic={route.topic} onTry={startChapter} />
+            ) : route.page === "vorlagen" ? (
               <TemplatesView />
             ) : route.page === "verwaltung" ? (
               <AdminView />
             ) : route.view === "papierkorb" ? (
               <TrashView compact={inChannelTab} />
             ) : (
-              <TaskView route={route} compact={inChannelTab} />
+              <TaskView
+                route={route}
+                compact={inChannelTab}
+                tourActive={!!tourInView}
+                focusQuickAdd={quickAddTopic}
+                onTaskCreated={tourInView ? rememberTourTask : undefined}
+              />
             )}
           </Suspense>
         </main>
-        <TaskDrawer taskId={taskId} onClose={() => setTaskId(null)} overlay={drawerOverlay || inChannelTab} />
+        <TaskDrawer
+          taskId={taskId}
+          onClose={() => setTaskId(null)}
+          overlay={drawerOverlay || inChannelTab}
+          focusDueDate={!!tourInView && tourChapter.id === "fristen"}
+        />
       </div>
       {settingsOpen && (
         <Suspense fallback={null}>
-          <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} inTeams={inTeams} />
+          <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} inTeams={inTeams} focusMail={tour?.topic === "mail"} />
         </Suspense>
       )}
-      {absenceOpen && (
+      {data.me.absencesEnabled && absenceOpen && (
         <Suspense fallback={null}>
           <AbsenceDialog onClose={() => setAbsenceOpen(false)} />
         </Suspense>

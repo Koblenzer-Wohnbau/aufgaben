@@ -223,6 +223,11 @@ export interface MyAccess {
   validUntil: string | null;
 }
 
+export interface AdminFeatures {
+  absencesEnabled: boolean;
+  users: { person: UserRef; inboxEnabled: boolean }[];
+}
+
 export interface AdminStatus {
   graphConfigured: boolean;
   mailConfigured: boolean;
@@ -264,6 +269,8 @@ export interface Me {
   digestOnWeekends: boolean;
   /** KI-Vorschläge (Mistral) auf diesem Server eingeschaltet */
   aiAvailable: boolean;
+  showInbox: boolean;
+  absencesEnabled: boolean;
 }
 
 /** Eigener Urlaub mit Vertretung (from/until: erster und letzter freier Tag). */

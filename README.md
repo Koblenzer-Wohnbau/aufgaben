@@ -10,9 +10,11 @@ Microsoft To Do und die persönlichen Aufgaben in Planner setzen ein Exchange-On
 Organisationen, die ihre Postfächer noch auf einem eigenen Exchange Server betreiben, gehen dabei leer aus.
 *Aufgaben* schließt diese Lücke als eigenständige, selbst gehostete App mit Teams-Integration.
 
-* **Persönliche Aufgaben** wie in To Do: Mein Tag mit **Vorschlägen** und Fortschrittsring, Wichtig, Geplant, Aufgaben,
+* **Persönliche Aufgaben**: Mein Tag mit **Vorschlägen** und Fortschrittsring, Wichtig, Geplant,
   eigene und **geteilte Listen**, Erinnerungen, Wiederholungen, Checklisten
-* **Ziehen und Ablegen**: Aufgabe auf „Mein Tag“, „Wichtig“, eine Liste oder ein Projekt ziehen; Sortierung nach
+* **Interaktive Anleitung** in der Seitenleiste und unter Einstellungen. Der Rundgang öffnet die
+  Ansichten, in denen du Aufgaben anlegst, planst, zuweist oder per E-Mail erfasst.
+* **Ziehen und Ablegen**: Aufgabe auf „Mein Tag“, „Wichtig“ oder eine Liste ziehen; Sortierung nach
   Fälligkeit, Wichtigkeit, Alphabet oder Datum; Tastenkürzel `n` (neue Aufgabe), `/` (Suche), `Esc`
 * **Delegieren mit Rückmeldung**: Benachrichtigung im Teams-Aktivitätsfeed oder per E-Mail, Status live. Kommt mit
   einer erledigten Aufgabe ein neuer oder geänderter Anhang zurück (z. B. ein ausgefülltes Formular), melden sich
@@ -24,10 +26,10 @@ Organisationen, die ihre Postfächer noch auf einem eigenen Exchange Server betr
   (IMAP, sicher auch mit Exchange Server on-premises, siehe [docs/mail-an-aufgabe.md](docs/mail-an-aufgabe.md))
 * **Anhänge direkt an der Aufgabe**: Screenshot mit `Strg+V` einfügen, Dateien hineinziehen oder auswählen,
   bis 10 MB pro Datei, Vorschau für Bilder, Programme und Skripte gesperrt, Download statt Anzeige im Browser
-* **Warte auf …** und **Später**: Aufgabe auf „Warte auf Fa. Müller“ setzen oder bis Montag zurückstellen, sie
-  verschwindet aus den Listen in die **Warteschleife** und steht am Tag zum Nachhaken wieder in „Mein Tag“,
+* **Warte auf …** und **Später**: Aufgabe auf „Warte auf Fa. Müller“ setzen oder bis Montag zurückstellen. Sie
+  ist über die Suche auffindbar und steht am Tag zum Nachhaken wieder in „Mein Tag“,
   mit Erinnerung per Teams oder E-Mail. Eine Fälligkeit holt sie immer früher zurück
-* **Urlaubsübergabe**: Urlaub mit Vertretung eintragen, dann für jede Aufgabe, die im Urlaub fällig wird, entscheiden:
+* **Urlaubsübergabe** (optional): Urlaub mit Vertretung eintragen, dann für jede Aufgabe, die im Urlaub fällig wird, entscheiden:
   an die Vertretung übergeben (mit Hinweis) oder bis nach dem Urlaub zurückstellen, auf Wunsch alles mit einem Klick.
   Die Vertretung sieht ein Banner mit den übergebenen Aufgaben; nach der Rückkehr zeigt „Mein Tag“, was passiert ist,
   und holt Offenes mit „Zurück an mich“ zurück. Im Urlaub kommt keine Tagesübersicht
@@ -47,6 +49,21 @@ Organisationen, die ihre Postfächer noch auf einem eigenen Exchange Server betr
   (Verwaltung → Einsichtsrechte, siehe [docs/einsichtsrechte.md](docs/einsichtsrechte.md))
 * **Installierbar** als App (PWA) am PC und auf dem Handy
 * Auch für Personen **ohne Teams-Lizenz** nutzbar (Browser und E-Mail)
+
+Unter **Verwaltung → Funktionen** lässt sich die persönliche Ansicht **Aufgaben** pro Person
+freigeben. Für alle anderen zeigt **Geplant** auch lose Aufgaben ohne Termin.
+**Urlaub und Vertretung** lässt sich dort für die ganze Organisation ein- oder ausschalten.
+Eine Neuinstallation startet mit beiden Funktionen ausgeschaltet.
+
+Für ein zusätzliches Verwaltungskonto die **Objekt-ID des Benutzers** aus Entra ID in
+`Aufgaben__Auth__AdminObjectId` in `.env` eintragen und den App-Container neu erstellen.
+Die Entra-App-Rolle `Aufgaben.Admin` berechtigt ebenfalls zur Verwaltung.
+Beim ersten Start nach dem Update übernimmt die App frühere Werte aus
+`Aufgaben__InboxViewUsers` und `Aufgaben__AbsencesEnabled`. Danach werden Änderungen in der
+App gespeichert und gelten ohne Neustart.
+
+Die Seitenleiste blendet Projektkanäle, Vorlagen und Warteschleife aus. Alte Teams-Kanaltabs
+und Direktlinks zu diesen Ansichten funktionieren weiter.
 
 ## Aufbau
 

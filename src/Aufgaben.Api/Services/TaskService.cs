@@ -22,7 +22,8 @@ public sealed class TaskService(
     CurrentUser me,
     AppClock clock,
     RealtimeHub hub,
-    NotificationOutbox outbox)
+    NotificationOutbox outbox,
+    FeatureSettingsStore features)
 {
     public const int MaxTitle = 500;
     public const int MaxNotes = 20000;
@@ -154,7 +155,10 @@ public sealed class TaskService(
                 q = q.Where(t => t.AssigneeId == u && t.Status == open && t.Priority == "hoch").Where(present);
                 break;
             case "geplant":
-                q = q.Where(t => t.AssigneeId == u && t.Status == open && t.DueDate != null).Where(present);
+                // Ohne eigenen Posteingang bleiben lose Aufgaben unter „Geplant“ auffindbar.
+                var includeUnfiled = !(await features.GetAsync(ct)).HasInboxView(me.User);
+                q = q.Where(t => t.AssigneeId == u && t.Status == open
+                    && (t.DueDate != null || (includeUnfiled && t.ListId == null))).Where(present);
                 break;
             case "zugewiesen":
                 q = q.Where(t => t.AssigneeId == u && t.CreatedById != u && (t.Status == open || t.CompletedAt >= recent)).Where(present);
@@ -170,6 +174,10 @@ public sealed class TaskService(
                 q = q.Where(t => t.AssigneeId == u && t.Status == open && (t.WaitingFor != "" || t.SnoozedUntil > today));
                 break;
             case "aufgaben":
+                if (!(await features.GetAsync(ct)).HasInboxView(me.User))
+                {
+                    throw ApiException.NotFound("Ansicht");
+                }
                 // Wie "Aufgaben" in To Do: alles, was mir gehört und in keiner Liste steckt.
                 q = q.Where(t => t.AssigneeId == u && t.ListId == null && (t.Status == open || t.CompletedAt >= recent)).Where(present);
                 break;
@@ -207,6 +215,10 @@ public sealed class TaskService(
                 q = Trash();
                 break;
             case "vertretung":
+                if (!(await features.GetAsync(ct)).AbsencesEnabled)
+                {
+                    throw ApiException.NotFound("Ansicht");
+                }
                 // Was mir jemand für seinen Urlaub übergeben hat, nur, was mir (noch) zugewiesen ist.
                 var absenceId = id ?? throw ApiException.Invalid("Abwesenheit fehlt.");
                 var handedOver = AbsenceTask.HandedOver;
@@ -268,6 +280,7 @@ public sealed class TaskService(
         var mine = db.Tasks.Where(t => t.Status == open && (t.AssigneeId == u || t.CreatedById == u));
 
         // Was in den eigenen Ansichten zu sehen ist: Zurückgestelltes zählt erst ab seinem Tag (siehe Present).
+        var includeUnfiled = !(await features.GetAsync(ct)).HasInboxView(me.User);
         var own = await mine
             .Where(t => t.AssigneeId == u)
             .Where(Present(today))
@@ -276,7 +289,7 @@ public sealed class TaskService(
             {
                 MyDay = g.Count(t => t.MyDayOn == today || t.DueDate <= today),
                 Important = g.Count(t => t.Priority == "hoch"),
-                Planned = g.Count(t => t.DueDate != null),
+                Planned = g.Count(t => t.DueDate != null || (includeUnfiled && t.ListId == null)),
                 Assigned = g.Count(t => t.CreatedById != u),
                 FollowUps = g.Count(t => t.Kind == "wiedervorlage"),
                 Inbox = g.Count(t => t.ListId == null),

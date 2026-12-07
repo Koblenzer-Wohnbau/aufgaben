@@ -57,8 +57,14 @@ public class AbsenceRuleTests
 }
 
 [Collection("api")]
-public sealed class AbsenceApiTests(AppFixture app)
+public sealed class AbsenceApiTests(AppFixture app) : IAsyncLifetime
 {
+    public Task InitializeAsync() => SetAbsencesAsync(true);
+    public Task DisposeAsync() => SetAbsencesAsync(false);
+
+    private Task<int> SetAbsencesAsync(bool enabled) =>
+        app.WithDbAsync(db => db.FeatureSettings.ExecuteUpdateAsync(set => set.SetProperty(s => s.AbsencesEnabled, enabled)));
+
     private static async Task<T> Read<T>(HttpResponseMessage res)
     {
         var body = await res.Content.ReadAsStringAsync();
