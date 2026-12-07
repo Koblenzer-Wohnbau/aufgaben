@@ -132,7 +132,10 @@ cd frontend; npm test       # Tests der Schnelleingabe und des Freigabe-Formular
 10. E-Mail (optional): Senden über den Exchange-Server direkt auf Port 587 und „Mail an Aufgabe“ per IMAP:
     [docs/e-mail.md](docs/e-mail.md) und [docs/mail-an-aufgabe.md](docs/mail-an-aufgabe.md). Erst Erreichbarkeit
     und Zertifikat ohne Passwort prüfen: Fehlversuche können das Konto im AD sperren.
-11. Sicherung einrichten: `deploy/backup/backup.sh`, Wiederherstellung prüfen: `deploy/backup/restore-test.sh`
+11. Sicherung: `sudo bash deploy/backup/backup.sh` läuft ohne Einrichtung und legt die Sicherung lokal in
+    `backups/` ab (die letzten 14). Das schützt vor einem missglückten Update, nicht vor dem Verlust des
+    Servers: Für Sicherungen außer Haus restic einrichten (drei Werte, siehe Kopf des Skripts) und täglich
+    laufen lassen. Wiederherstellung prüfen: `sudo bash deploy/backup/restore-test.sh`
 
 Die App nimmt Schema und Host im Betrieb immer aus `Aufgaben__BaseUrl`. Die Anmeldung funktioniert dadurch
 auch, wenn der Reverse Proxy `Host` oder `X-Forwarded-Proto` nicht richtig weiterreicht.
@@ -183,7 +186,7 @@ Ab der Version mit hochladbaren Anhängen braucht Nginx eine eigene `location` f
 `/api/tasks/<id>/attachments` mit `client_max_body_size 11m` (in beiden Vorlagen unter `deploy/nginx/`
 enthalten). Die Nginx-Seite deshalb einmal aus der aktuellen Vorlage neu schreiben, sonst lehnt Nginx
 Dateien über 1 MB mit „413“ ab.
-Vor Updates mit Datenbankänderungen vorher `deploy/backup/backup.sh` laufen lassen.
+Vor Updates mit Datenbankänderungen vorher `sudo bash deploy/backup/backup.sh` laufen lassen.
 
 Organisationsspezifisches (Domain, Mandant, Mailserver, Zertifikate) steht **nur** in `.env` und `secrets/`
 auf dem Server, nie im Repository.
