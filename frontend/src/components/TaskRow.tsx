@@ -19,6 +19,7 @@ import {
 } from "@fluentui/react-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { newAttachmentsFor, newAttachmentsLabel } from "../attachments";
 import { initials, useApp } from "../context";
 import { relativeDay } from "../dates";
 import { startTaskDrag } from "../dnd";
@@ -70,6 +71,14 @@ const useStyles = makeStyles({
   body: { flex: 1, minWidth: 0 },
   title: { display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   done: { textDecorationLine: "line-through", color: tokens.colorNeutralForeground3 },
+  // Erledigt und es ist etwas zurückgekommen: nicht durchgestrichen, dafür mit Hinweis
+  fresh: {
+    padding: "1px 8px",
+    borderRadius: "999px",
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground2,
+    fontWeight: tokens.fontWeightSemibold,
+  },
   meta: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px", marginTop: "2px", color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 },
   metaItem: { display: "inline-flex", alignItems: "center", gap: "4px" },
   overdue: { color: tokens.colorPaletteRedForeground1, fontWeight: tokens.fontWeightSemibold },
@@ -127,7 +136,10 @@ export function TaskRow({ task, selected, showAssignee, selecting = false, check
     try {
       if (next) {
         await api.completeTask(task.id);
-        if (task.isDelegated && task.createdBy.id !== me.id) notify(`Erledigt, ${task.createdBy.name.split(" ")[0]} wird benachrichtigt`);
+        if (task.isDelegated && task.createdBy.id !== me.id) {
+          const returned = task.attachments.some((a) => a.isNew);
+          notify(`Erledigt, ${task.createdBy.name.split(" ")[0]} wird benachrichtigt${returned ? ", auch über den neuen Anhang" : ""}`);
+        }
         else if (task.recurrence) notify("Erledigt, nächster Termin ist angelegt");
       } else {
         await api.reopenTask(task.id);
@@ -170,6 +182,8 @@ export function TaskRow({ task, selected, showAssignee, selecting = false, check
   const delegatedToOther = task.isDelegated && task.assignee.id !== me.id;
   const fromOther = task.isDelegated && task.createdBy.id !== me.id;
   const waitingDue = followUpDue(task, today);
+  // Erledigt mit neuem oder geändertem Anhang von jemand anderem: Das soll auffallen.
+  const fresh = done ? newAttachmentsFor(task.attachments, me.id) : [];
   // „Später“ plant die verantwortliche Person selbst
   const canPlan = !done && !selecting && task.assignee.id === me.id;
 
@@ -214,7 +228,7 @@ export function TaskRow({ task, selected, showAssignee, selecting = false, check
         </button>
       )}
       <div className={styles.body}>
-        <Text className={mergeClasses(styles.title, done && styles.done)}>{task.title}</Text>
+        <Text className={mergeClasses(styles.title, done && fresh.length === 0 && styles.done)}>{task.title}</Text>
         <div className={styles.meta}>
           {task.myDay && !done && (
             <span className={styles.metaItem}>
@@ -258,10 +272,16 @@ export function TaskRow({ task, selected, showAssignee, selecting = false, check
               <MailRegular />
             </span>
           )}
-          {task.attachments.length > 0 && (
-            <span className={styles.metaItem} title="Anhänge">
-              <AttachRegular /> {task.attachments.length}
+          {fresh.length > 0 ? (
+            <span className={mergeClasses(styles.metaItem, styles.fresh)} title={fresh.map((a) => a.fileName).join(", ")}>
+              <AttachRegular /> {newAttachmentsLabel(fresh.length)}
             </span>
+          ) : (
+            task.attachments.length > 0 && (
+              <span className={styles.metaItem} title="Anhänge">
+                <AttachRegular /> {task.attachments.length}
+              </span>
+            )
           )}
           {task.checklist.length > 0 && (
             <span className={styles.metaItem}>

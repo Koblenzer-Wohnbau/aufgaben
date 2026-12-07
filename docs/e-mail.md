@@ -4,6 +4,11 @@ Die App verschickt E-Mails für Benachrichtigungen (zugewiesen, erledigt, kommen
 Tagesübersicht) an alle, die E-Mail statt Teams gewählt haben oder kein Teams nutzen, und die Bestätigungen
 von [Mail an Aufgabe](mail-an-aufgabe.md). Eingestellt wird das in der `.env` unter `Aufgaben__Mail__*`.
 
+Eine Ausnahme vom gewählten Weg: Wird eine delegierte Aufgabe erledigt und es kommt ein neuer oder geänderter
+Anhang zurück (zusätzliche Datei oder z. B. ein ausgefülltes Formular, verglichen wird der Inhalt Byte für Byte),
+bekommt die Person, die die Aufgabe angelegt hat, die Nachricht in Teams **und** per E-Mail, mit den Namen der
+neuen Anhänge. Wer Benachrichtigungen abgeschaltet hat, bekommt auch diese nicht.
+
 ## Welcher Server, welcher Port?
 
 | Weg | Port | Anmeldung | Hinweis |

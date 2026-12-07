@@ -69,7 +69,7 @@ export function SettingsDialog({ open, onClose, inTeams }: { open: boolean; onCl
         <DialogBody>
           <DialogTitle>Einstellungen</DialogTitle>
           <DialogContent className={styles.content}>
-            <Field label="Benachrichtigungen" hint="„Automatisch“ nutzt Teams, sobald du die App einmal in Teams geöffnet hast, sonst E-Mail.">
+            <Field label="Benachrichtigungen" hint="„Automatisch“ nutzt Teams, sobald du die App einmal in Teams geöffnet hast, sonst E-Mail. Kommt mit einer erledigten Aufgabe ein neuer Anhang zurück, melden sich Teams und E-Mail.">
               <RadioGroup value={me.notifyChannel} onChange={(_, d) => update({ notifyChannel: d.value as typeof me.notifyChannel })}>
                 <Radio value="auto" label="Automatisch" />
                 <Radio value="teams" label="Teams-Aktivitätsfeed" disabled={!me.teamsNotificationsAvailable} />

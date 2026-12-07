@@ -636,7 +636,12 @@ public sealed class TaskService(
 
         if (task.CreatedById != me.Id)
         {
-            outbox.Enqueue(task.CreatedById, NotificationOutbox.Completed, task.Id, task.Title, "", me.User.DisplayName);
+            // Kommt etwas zurück (zusätzlicher Anhang, ausgefülltes Formular), steht das in der Nachricht.
+            var returned = NewAttachments(task);
+            outbox.Enqueue(
+                task.CreatedById,
+                returned.Count > 0 ? NotificationOutbox.CompletedWithAttachment : NotificationOutbox.Completed,
+                task.Id, task.Title, AttachmentLine(returned), me.User.DisplayName);
         }
 
         // Wiederholung: höchstens eine Folgeaufgabe je Aufgabe, auch wenn sie wieder geöffnet
@@ -917,6 +922,7 @@ public sealed class TaskService(
             ContentType = AttachmentRules.ContentType(contentType, data),
             Size = data.Length,
             Sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data)),
+            AddedById = me.Id,
             CreatedAt = clock.UtcNow,
         };
         await using var tx = await BeginAsync(ct);
@@ -928,7 +934,7 @@ public sealed class TaskService(
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
         await PublishAsync(task, ct);
-        return new AttachmentDto(attachment.Id, attachment.FileName, attachment.ContentType, attachment.Size);
+        return ToDto(attachment, NewAttachments(task).Contains(attachment));
     }
 
     /// <summary>Anhang entfernen, wer die Aufgabe bearbeiten darf; der Verlauf hält es fest.</summary>
@@ -965,6 +971,46 @@ public sealed class TaskService(
     }
 
     // ---------------------------------------------------------------- Hilfen
+
+    /// <summary>
+    /// Was zurückkommt: Anhänge, die nicht von der Person stammen, die die Aufgabe angelegt hat, und deren
+    /// Inhalt sich von allem unterscheidet, was sie mitgegeben hat. Ein zusätzlicher Anhang zählt, ein
+    /// ausgefülltes Formular auch (anderer SHA-256), dieselbe Datei unverändert noch einmal hochgeladen nicht.
+    /// </summary>
+    internal static List<TaskAttachment> NewAttachments(TaskItem task)
+    {
+        if (task.Attachments.Count == 0)
+        {
+            return [];
+        }
+        var given = task.Attachments
+            .Where(a => a.AddedById is null || a.AddedById == task.CreatedById)
+            .Select(a => a.Sha256)
+            .ToHashSet();
+        return task.Attachments
+            .Where(a => a.AddedById is int by && by != task.CreatedById && !given.Contains(a.Sha256))
+            .OrderBy(a => a.Id)
+            .ToList();
+    }
+
+    /// <summary>Zeile für die Benachrichtigung: „Neuer Anhang: Protokoll.pdf“, bei vielen Dateien gekürzt.</summary>
+    internal static string AttachmentLine(IReadOnlyList<TaskAttachment> files)
+    {
+        const int shown = 5;
+        if (files.Count == 0)
+        {
+            return "";
+        }
+        var names = string.Join(", ", files.Take(shown).Select(a => a.FileName));
+        if (files.Count > shown)
+        {
+            names += $" und {files.Count - shown} weitere";
+        }
+        return (files.Count == 1 ? "Neuer Anhang: " : "Neue Anhänge: ") + names;
+    }
+
+    private static AttachmentDto ToDto(TaskAttachment a, bool isNew) =>
+        new(a.Id, a.FileName, a.ContentType, a.Size, a.AddedById, isNew);
 
     /// <summary>
     /// „Warte auf …“ und Zurückstellen. Beides plant die verantwortliche Person (oder ihre Vertretung
@@ -1190,6 +1236,7 @@ public sealed class TaskService(
         var nowLocal = TimeOnly.FromDateTime(clock.LocalNow);
         var overdue = !t.IsDone && t.DueDate is { } d &&
                       (d < today || (d == today && t.DueTime is { } time && time < nowLocal));
+        var returned = NewAttachments(t);
         return new TaskDto(
             t.Id,
             t.Title,
@@ -1216,7 +1263,7 @@ public sealed class TaskService(
             t.CreatedById != t.AssigneeId,
             overdue,
             CanDelete(t),
-            t.Attachments.OrderBy(a => a.Id).Select(a => new AttachmentDto(a.Id, a.FileName, a.ContentType, a.Size)).ToList(),
+            t.Attachments.OrderBy(a => a.Id).Select(a => ToDto(a, returned.Contains(a))).ToList(),
             t.WaitingFor,
             t.WaitingSince?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             t.SnoozedUntil?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),

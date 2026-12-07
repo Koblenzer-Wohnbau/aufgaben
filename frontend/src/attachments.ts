@@ -34,6 +34,19 @@ export function filesFrom(data: DataTransfer | null): File[] {
     .filter((f): f is File => f !== null);
 }
 
+/**
+ * Anhänge, die für die Person neu sind: zurückgekommen (siehe isNew) und nicht von ihr selbst hochgeladen.
+ * Wer das ausgefüllte Formular selbst angehängt hat, braucht keinen Hinweis darauf.
+ */
+export function newAttachmentsFor<T extends { isNew: boolean; addedById: number | null }>(attachments: T[], meId: number): T[] {
+  return attachments.filter((a) => a.isNew && a.addedById !== meId);
+}
+
+/** Kurzer Hinweis an der Aufgabe: „Neuer Anhang“ oder „3 neue Anhänge“. */
+export function newAttachmentsLabel(count: number): string {
+  return count === 1 ? "Neuer Anhang" : `${count} neue Anhänge`;
+}
+
 /** Prüft vor dem Hochladen, damit niemand zehn Sekunden auf eine Absage wartet. */
 export function uploadProblem(file: { size: number }): string | null {
   if (file.size === 0) return "Die Datei ist leer.";

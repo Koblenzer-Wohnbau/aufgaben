@@ -26,6 +26,13 @@ export interface Attachment {
   fileName: string;
   contentType: string;
   size: number;
+  /** Wer hochgeladen hat; null bei Anhängen aus der Zeit, bevor das festgehalten wurde */
+  addedById: number | null;
+  /**
+   * Zurückgekommen: nicht von der Person, die die Aufgabe angelegt hat, und anderer Inhalt als alles,
+   * was sie mitgegeben hat (zusätzlicher Anhang oder ausgefülltes Formular)
+   */
+  isNew: boolean;
 }
 
 export interface ChecklistItem {

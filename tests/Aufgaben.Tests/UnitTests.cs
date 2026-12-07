@@ -131,4 +131,24 @@ public class ChannelResolutionTests
     {
         Assert.Equal("keiner", BackgroundWorker.ResolveChannel(U("auto", false, email: null), teamsAvailable: false, mailAvailable: true));
     }
+
+    [Fact]
+    public void A_returned_attachment_is_announced_in_teams_and_by_mail()
+    {
+        const string kind = NotificationOutbox.CompletedWithAttachment;
+        string[] both = ["teams", "email"];
+        // Egal, welchen Weg die Person gewählt hat
+        Assert.Equal(both, BackgroundWorker.ResolveChannels(kind, U("auto", true), true, true));
+        Assert.Equal(both, BackgroundWorker.ResolveChannels(kind, U("teams", true), true, true));
+        Assert.Equal(both, BackgroundWorker.ResolveChannels(kind, U("email", false), true, true));
+
+        // Abgeschaltet bleibt abgeschaltet, und wo nur ein Weg geht, bleibt es bei dem
+        Assert.Equal(new[] { "keiner" }, BackgroundWorker.ResolveChannels(kind, U("aus", true), true, true));
+        Assert.Equal(new[] { "email" }, BackgroundWorker.ResolveChannels(kind, U("auto", true), teamsAvailable: false, mailAvailable: true));
+        Assert.Equal(new[] { "teams" }, BackgroundWorker.ResolveChannels(kind, U("auto", true, email: null), true, true));
+
+        // Alle anderen Nachrichten gehen weiter über einen Weg
+        Assert.Equal(new[] { "teams" }, BackgroundWorker.ResolveChannels(NotificationOutbox.Completed, U("auto", true), true, true));
+        Assert.Equal(new[] { "email" }, BackgroundWorker.ResolveChannels(NotificationOutbox.Completed, U("email", true), true, true));
+    }
 }

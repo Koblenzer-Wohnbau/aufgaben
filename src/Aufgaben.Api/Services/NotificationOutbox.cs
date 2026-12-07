@@ -12,6 +12,11 @@ public sealed class NotificationOutbox(AppDbContext db, AppClock clock)
 {
     public const string Assigned = "zugewiesen";
     public const string Completed = "erledigt";
+    /// <summary>
+    /// Erledigt, und es kommt ein neuer oder geänderter Anhang zurück (Body nennt ihn). Geht über Teams und
+    /// E-Mail zugleich, damit er nicht untergeht.
+    /// </summary>
+    public const string CompletedWithAttachment = "erledigt-anhang";
     public const string Commented = "kommentar";
     public const string Reminder = "erinnerung";
     /// <summary>„Warte auf …“: Der Tag zum Nachhaken ist da. ActorName = auf wen gewartet wird.</summary>

@@ -274,6 +274,7 @@ public sealed partial class MailInboxProcessor(
                 ContentType = Truncate(contentType, 127),
                 Size = data.Length,
                 Sha256 = Convert.ToHexStringLower(SHA256.HashData(data)),
+                AddedById = current.Id,
                 CreatedAt = clock.UtcNow,
             };
             db.TaskAttachments.Add(attachment);

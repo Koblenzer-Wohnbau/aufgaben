@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Aufgaben.Api.Contracts;
+using Aufgaben.Api.Data;
 using Aufgaben.Api.Infrastructure;
 using Aufgaben.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -57,6 +58,69 @@ public class AttachmentRuleTests
         Assert.Equal(413, Assert.Throws<ApiException>(() => AttachmentRules.CheckFile("a.txt", new byte[AttachmentRules.MaxFileBytes + 1])).Status);
         Assert.Equal("anhang", AttachmentRules.CheckFile("  ", [1]));
         Assert.Equal("Angebot Dach.pdf", AttachmentRules.CheckFile("Angebot Dach.pdf", [1]));
+    }
+}
+
+/// <summary>Erledigt, und es kommt ein zusätzlicher oder geänderter Anhang zurück.</summary>
+public class ReturnedAttachmentTests
+{
+    private static TaskAttachment A(int id, int? by, string sha, string name = "Formular.pdf") =>
+        new() { Id = id, FileName = name, AddedById = by, Sha256 = sha };
+
+    [Fact]
+    public void Additional_and_changed_files_count_identical_copies_do_not()
+    {
+        var task = new TaskItem
+        {
+            Title = "Formular ausfüllen",
+            CreatedById = 1,
+            AssigneeId = 2,
+            Attachments =
+            [
+                A(1, 1, "aaa"), // mitgegeben
+                A(2, null, "bbb", "Alt.pdf"), // aus der Zeit, bevor festgehalten wurde, wer hochlädt
+                A(3, 2, "aaa"), // unverändert noch einmal hochgeladen
+                A(4, 2, "bbb", "Kopie.pdf"), // derselbe Inhalt unter anderem Namen
+                A(5, 2, "ccc"), // ausgefüllt: gleicher Name, anderer Inhalt
+                A(6, 3, "ddd", "Foto.png"), // zusätzlich, von einer dritten Person
+                A(7, 1, "eee", "Nachtrag.pdf"), // von der Person selbst, die die Aufgabe angelegt hat
+            ],
+        };
+        Assert.Equal(new[] { 5, 6 }, TaskService.NewAttachments(task).Select(a => a.Id));
+
+        task.Attachments.Clear();
+        Assert.Empty(TaskService.NewAttachments(task));
+    }
+
+    [Fact]
+    public void The_notification_names_the_files_and_shortens_long_lists()
+    {
+        Assert.Equal("", TaskService.AttachmentLine([]));
+        Assert.Equal("Neuer Anhang: Formular.pdf", TaskService.AttachmentLine([A(1, 2, "a")]));
+        Assert.Equal("Neue Anhänge: Formular.pdf, Foto.png", TaskService.AttachmentLine([A(1, 2, "a"), A(2, 2, "b", "Foto.png")]));
+        var many = Enumerable.Range(1, 8).Select(i => A(i, 2, $"h{i}", $"Bild {i}.png")).ToList();
+        Assert.Equal("Neue Anhänge: Bild 1.png, Bild 2.png, Bild 3.png, Bild 4.png, Bild 5.png und 3 weitere", TaskService.AttachmentLine(many));
+    }
+
+    [Fact]
+    public void The_texts_reuse_the_completed_activity_and_teams_previews_the_attachment()
+    {
+        var n = new Notification
+        {
+            Kind = NotificationOutbox.CompletedWithAttachment,
+            Title = "Formular ausfüllen",
+            ActorName = "Maria Klein",
+            Body = "Neuer Anhang: Formular.pdf",
+        };
+        var (type, subject, preview) = NotificationTexts.For(n);
+        Assert.Equal("taskCompleted", type); // vorhandene Aktivität, kein neues Teams-Paket
+        Assert.Equal("Erledigt mit neuem Anhang: Formular ausfüllen", subject);
+        Assert.Equal("Maria Klein hat „Formular ausfüllen“ erledigt", preview);
+        Assert.Equal("Neuer Anhang: Formular.pdf", NotificationTexts.TeamsPreview(n));
+
+        // Ohne neuen Anhang bleibt die Vorschau in Teams, wie sie war
+        var plain = new Notification { Kind = NotificationOutbox.Completed, Title = "Formular ausfüllen", ActorName = "Maria Klein" };
+        Assert.Equal("Maria Klein hat „Formular ausfüllen“ erledigt", NotificationTexts.TeamsPreview(plain));
     }
 }
 
@@ -152,5 +216,50 @@ public sealed class AttachmentApiTests(AppFixture app)
         var over = await Upload(thomas, task.Id, "zu-viel.txt", [1]);
         Assert.Equal(HttpStatusCode.BadRequest, over.StatusCode);
         Assert.Contains($"{AttachmentRules.MaxPerTask} Anhänge", await Error(over));
+    }
+
+    [Fact]
+    public async Task Completing_with_a_filled_in_form_tells_the_creator_about_the_new_attachment()
+    {
+        var anna = await app.LoginAsync("dev-anna");
+        var maria = await app.LoginAsync("dev-maria");
+        var annaId = await app.WithDbAsync(db => db.Users.Where(u => u.EntraOid == "dev-anna").Select(u => u.Id).SingleAsync());
+        var mariaId = await app.WithDbAsync(db => db.Users.Where(u => u.EntraOid == "dev-maria").Select(u => u.Id).SingleAsync());
+        var form = Encoding.UTF8.GetBytes("Name:\nDatum:\n");
+
+        var task = await Read<TaskDto>(await anna.PostAsJsonAsync("/api/tasks", new { title = "Selbstauskunft ausfüllen", assigneeId = mariaId }));
+        var given = await Read<AttachmentDto>(await Upload(anna, task.Id, "Selbstauskunft.txt", form, "text/plain"));
+        Assert.False(given.IsNew);
+        Assert.Equal(annaId, given.AddedById);
+
+        // Dieselbe Datei unverändert noch einmal hochgeladen: nichts Neues
+        var copy = await Read<AttachmentDto>(await Upload(maria, task.Id, "Selbstauskunft.txt", form, "text/plain"));
+        Assert.False(copy.IsNew);
+        // Ausgefüllt: gleicher Name, anderer Inhalt
+        var filled = await Read<AttachmentDto>(await Upload(maria, task.Id, "Selbstauskunft.txt", Encoding.UTF8.GetBytes("Name: Maria Klein\nDatum: 07.12.2026\n"), "text/plain"));
+        Assert.True(filled.IsNew);
+        Assert.Equal(mariaId, filled.AddedById);
+
+        var done = await Read<TaskDto>(await maria.PostAsync($"/api/tasks/{task.Id}/complete", null));
+        Assert.Equal(new[] { filled.Id }, done.Attachments.Where(a => a.IsNew).Select(a => a.Id));
+
+        // Eine Nachricht an Anna, die den Anhang nennt (der Versand schickt sie über Teams und E-Mail)
+        var note = await app.WithDbAsync(db => db.Notifications.SingleAsync(n => n.UserId == annaId && n.TaskId == task.Id));
+        Assert.Equal(NotificationOutbox.CompletedWithAttachment, note.Kind);
+        Assert.Equal("Neuer Anhang: Selbstauskunft.txt", note.Body);
+        Assert.Equal("Maria Klein", note.ActorName);
+
+        // In Annas Liste trägt die erledigte Aufgabe den Hinweis
+        var delegated = await Read<List<TaskDto>>(await anna.GetAsync("/api/tasks?view=delegiert"));
+        Assert.Contains(delegated.Single(t => t.Id == task.Id).Attachments, a => a.IsNew && a.AddedById == mariaId);
+
+        // Kommt nichts Neues zurück, bleibt es bei der üblichen Nachricht
+        var plain = await Read<TaskDto>(await anna.PostAsJsonAsync("/api/tasks", new { title = "Unterlagen ablegen", assigneeId = mariaId }));
+        await Read<AttachmentDto>(await Upload(anna, plain.Id, "Unterlagen.txt", form, "text/plain"));
+        await Read<AttachmentDto>(await Upload(maria, plain.Id, "Kopie.txt", form, "text/plain"));
+        await Read<TaskDto>(await maria.PostAsync($"/api/tasks/{plain.Id}/complete", null));
+        var usual = await app.WithDbAsync(db => db.Notifications.SingleAsync(n => n.UserId == annaId && n.TaskId == plain.Id));
+        Assert.Equal(NotificationOutbox.Completed, usual.Kind);
+        Assert.Equal("", usual.Body);
     }
 }

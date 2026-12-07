@@ -140,6 +140,9 @@ public sealed class TaskAttachment
     public string ContentType { get; set; } = "application/octet-stream";
     public long Size { get; set; }
     public string Sha256 { get; set; } = "";
+
+    /// <summary>Wer den Anhang hochgeladen hat. Leer bei Anhängen aus der Zeit davor, die zählen als mitgegeben.</summary>
+    public int? AddedById { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 

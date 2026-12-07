@@ -20,6 +20,9 @@ public static class NotificationTexts
     {
         NotificationOutbox.Assigned => ("taskAssigned", $"{n.ActorName} hat dir eine Aufgabe zugewiesen: {n.Title}", $"{n.ActorName} hat dir „{n.Title}“ zugewiesen"),
         NotificationOutbox.Completed => ("taskCompleted", $"Erledigt: {n.Title}", $"{n.ActorName} hat „{n.Title}“ erledigt"),
+        // Nutzt die vorhandene Aktivität "taskCompleted", so braucht es kein neues Teams-Paket. Welcher Anhang
+        // neu ist, steht im Body: in der Mail unter der Überschrift, in Teams als Vorschau (siehe TeamsPreview).
+        NotificationOutbox.CompletedWithAttachment => ("taskCompleted", $"Erledigt mit neuem Anhang: {n.Title}", $"{n.ActorName} hat „{n.Title}“ erledigt"),
         NotificationOutbox.Commented => ("taskCommented", $"Neuer Kommentar: {n.Title}", $"{n.ActorName}: {Shorten(n.Body, 120)}"),
         NotificationOutbox.Reminder => ("taskReminder", $"Erinnerung: {n.Title}", $"Erinnerung: {n.Title}"),
         // Nutzt die vorhandene Aktivität "taskReminder", so braucht es kein neues Teams-Paket.
@@ -31,6 +34,13 @@ public static class NotificationTexts
         NotificationOutbox.ListShared => ("listShared", $"{n.ActorName} hat die Liste „{n.Title}“ mit dir geteilt", $"{n.ActorName} hat die Liste „{n.Title}“ mit dir geteilt"),
         _ => ("taskAssigned", n.Title, n.Title),
     };
+
+    /// <summary>
+    /// Vorschauzeile im Teams-Aktivitätsfeed. Wer was erledigt hat, sagt dort schon die Vorlage der Aktivität,
+    /// bei einem neuen Anhang steht deshalb der Anhang in der Vorschau.
+    /// </summary>
+    public static string TeamsPreview(Notification n) =>
+        n.Kind == NotificationOutbox.CompletedWithAttachment && n.Body.Length > 0 ? n.Body : For(n).Preview;
 
     public static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 }
@@ -58,7 +68,8 @@ public sealed class TeamsNotifier(GraphClient graph, IOptions<AufgabenOptions> o
 
     public Task<GraphResult> SendAsync(Notification n, User user, CancellationToken ct)
     {
-        var (type, _, preview) = NotificationTexts.For(n);
+        var (type, _, _) = NotificationTexts.For(n);
+        var preview = NotificationTexts.TeamsPreview(n);
         var parameters = new List<object>
         {
             new { name = "taskTitle", value = NotificationTexts.Shorten(n.Title, 100) },

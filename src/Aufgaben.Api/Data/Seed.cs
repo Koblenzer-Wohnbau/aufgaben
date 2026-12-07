@@ -172,18 +172,30 @@ public static class Seed
         db.Tasks.Add(mailTask);
         await db.SaveChangesAsync(ct);
 
-        var content = System.Text.Encoding.UTF8.GetBytes("Beispielangebot, nur Testdaten.\nPosition 1: Fenster 120x140, 12 Stück\n");
-        var attachment = new TaskAttachment
+        await AttachAsync(mailTask, anna, "Angebot_Fensterbau.txt", "Beispielangebot, nur Testdaten.\nPosition 1: Fenster 120x140, 12 Stück\n");
+
+        // Beispiel für "erledigt, mit neuem Anhang": Thomas schickt die Liste ausgefüllt zurück
+        var photos = await db.Tasks.FirstAsync(t => t.Title.StartsWith("Baustellenfotos"), ct);
+        await AttachAsync(photos, anna, "Fotoliste.txt", "Fotoliste, nur Testdaten.\nTreppenhaus:\nFassade Süd:\n");
+        await AttachAsync(photos, thomas, "Fotoliste.txt", "Fotoliste, nur Testdaten.\nTreppenhaus: 14 Fotos\nFassade Süd: 9 Fotos\n");
+
+        async Task AttachAsync(TaskItem task, User by, string name, string text)
         {
-            TaskId = mailTask.Id,
-            FileName = "Angebot_Fensterbau.txt",
-            ContentType = "text/plain",
-            Size = content.Length,
-            CreatedAt = now,
-        };
-        db.TaskAttachments.Add(attachment);
-        await db.SaveChangesAsync(ct);
-        db.AttachmentBlobs.Add(new AttachmentBlob { AttachmentId = attachment.Id, Data = content });
-        await db.SaveChangesAsync(ct);
+            var content = System.Text.Encoding.UTF8.GetBytes(text);
+            var attachment = new TaskAttachment
+            {
+                TaskId = task.Id,
+                FileName = name,
+                ContentType = "text/plain",
+                Size = content.Length,
+                Sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content)),
+                AddedById = by.Id,
+                CreatedAt = now,
+            };
+            db.TaskAttachments.Add(attachment);
+            await db.SaveChangesAsync(ct);
+            db.AttachmentBlobs.Add(new AttachmentBlob { AttachmentId = attachment.Id, Data = content });
+            await db.SaveChangesAsync(ct);
+        }
     }
 }

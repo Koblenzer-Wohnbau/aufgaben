@@ -11,7 +11,7 @@ namespace Aufgaben.Api.Services;
 /// 1. fällige Erinnerungen in den Ausgangskorb legen,
 /// 2. einmal täglich die Tagesübersicht erzeugen,
 /// 3. bei „Warte auf …“ am Tag zum Nachhaken erinnern und den Papierkorb nach 30 Tagen leeren,
-/// 4. den Ausgangskorb versenden (Teams oder E-Mail, mit Wiederholungen),
+/// 4. den Ausgangskorb versenden (Teams oder E-Mail, bei einem neuen Anhang beides, mit Wiederholungen),
 /// 5. regelmäßig Personen aus Entra übernehmen.
 ///
 /// Betrieb mit genau einer Instanz vorgesehen (wie auf der Ubuntu-VM).
@@ -224,8 +224,13 @@ public sealed class BackgroundWorker(IServiceScopeFactory scopes, IOptions<Aufga
             n.Attempts++;
             try
             {
-                var channel = ResolveChannel(n.User, teams.IsAvailable, mail.IsAvailable);
-                if (channel == "teams")
+                var channels = ResolveChannels(n.Kind, n.User, teams.IsAvailable, mail.IsAvailable);
+                var channel = channels[0];
+                if (channels.Count > 1)
+                {
+                    channel = await SendOnBothAsync(n, teams, mail, ct);
+                }
+                else if (channel == "teams")
                 {
                     var result = await teams.SendAsync(n, n.User, ct);
                     if (!result.Success)
@@ -291,6 +296,65 @@ public sealed class BackgroundWorker(IServiceScopeFactory scopes, IOptions<Aufga
             _ when teamsAvailable => "teams",
             _ => "keiner",
         };
+    }
+
+    /// <summary>
+    /// Die Wege für eine Benachrichtigung. Üblich ist einer (siehe <see cref="ResolveChannel"/>). Kommt mit
+    /// einer erledigten Aufgabe ein neuer Anhang zurück, sind es Teams und E-Mail zugleich, soweit beide
+    /// gehen, unabhängig vom gewählten Weg. "aus" bleibt aus.
+    /// </summary>
+    internal static IReadOnlyList<string> ResolveChannels(string kind, User user, bool teamsAvailable, bool mailAvailable)
+    {
+        if (kind == NotificationOutbox.CompletedWithAttachment && user.NotifyChannel != "aus"
+            && teamsAvailable && mailAvailable && !string.IsNullOrWhiteSpace(user.Email))
+        {
+            return ["teams", "email"];
+        }
+        return [ResolveChannel(user, teamsAvailable, mailAvailable)];
+    }
+
+    /// <summary>
+    /// Teams und E-Mail. Was schon angekommen ist, steht in <see cref="Notification.Channel"/>, damit ein
+    /// neuer Versuch nach einem Fehler auf dem einen Weg auf dem anderen nichts doppelt schickt.
+    /// </summary>
+    private static async Task<string> SendOnBothAsync(Notification n, TeamsNotifier teams, MailNotifier mail, CancellationToken ct)
+    {
+        var sent = (n.Channel ?? "").Split('+', StringSplitOptions.RemoveEmptyEntries).ToList();
+        string? teamsError = null;
+        if (!sent.Contains("teams"))
+        {
+            try
+            {
+                var result = await teams.SendAsync(n, n.User, ct);
+                if (result.Success)
+                {
+                    sent.Add("teams");
+                    n.Channel = string.Join('+', sent);
+                }
+                else if (!result.ShouldFallBackToMail)
+                {
+                    teamsError = $"Teams: {(int?)result.Status} {result.Error}";
+                }
+                // Sonst (400/403/404): Die App ist bei der Person nicht installiert, ein neuer Versuch ändert
+                // daran nichts. Die Mail kommt trotzdem an.
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                teamsError = "Teams: " + ex.Message;
+            }
+        }
+        if (!sent.Contains("email"))
+        {
+            await mail.SendAsync(n, n.User, ct);
+            sent.Add("email");
+            n.Channel = string.Join('+', sent);
+        }
+        if (teamsError is not null)
+        {
+            // Die Mail ist raus, Teams kommt beim nächsten Versuch noch einmal dran.
+            throw new InvalidOperationException(teamsError);
+        }
+        return n.Channel!;
     }
 
     private async Task PollInboxAsync(IServiceProvider sp, CancellationToken ct)

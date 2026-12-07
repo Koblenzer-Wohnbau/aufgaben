@@ -14,7 +14,9 @@ Organisationen, die ihre Postfächer noch auf einem eigenen Exchange Server betr
   eigene und **geteilte Listen**, Erinnerungen, Wiederholungen, Checklisten
 * **Ziehen und Ablegen**: Aufgabe auf „Mein Tag“, „Wichtig“, eine Liste oder ein Projekt ziehen; Sortierung nach
   Fälligkeit, Wichtigkeit, Alphabet oder Datum; Tastenkürzel `n` (neue Aufgabe), `/` (Suche), `Esc`
-* **Delegieren mit Rückmeldung**: Benachrichtigung im Teams-Aktivitätsfeed oder per E-Mail, Status live
+* **Delegieren mit Rückmeldung**: Benachrichtigung im Teams-Aktivitätsfeed oder per E-Mail, Status live. Kommt mit
+  einer erledigten Aufgabe ein neuer oder geänderter Anhang zurück (z. B. ein ausgefülltes Formular), melden sich
+  Teams und E-Mail, und die Aufgabe trägt unter „Erledigt“ den Hinweis „Neuer Anhang“
 * **Projektaufgaben** als Tab im Teams-Kanal, für alle sichtbar
 * **Schnelleingabe** auf Deutsch: `Montag 10 Uhr Angebot prüfen #1001 @Becker !hoch`
 * **Vorlagen** für wiederkehrende Abläufe (Beispiele: Mieterwechsel, Wohnungsabnahme, Mängelmeldung)

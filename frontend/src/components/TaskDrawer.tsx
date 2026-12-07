@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Avatar,
+  Badge,
   Button,
   Caption1,
   Checkbox,
@@ -18,6 +19,7 @@ import {
   Field,
   InlineDrawer,
   Input,
+  Link,
   makeStyles,
   MessageBar,
   MessageBarBody,
@@ -41,7 +43,7 @@ import {
 } from "@fluentui/react-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { filesFrom, isPreviewable, uploadName, uploadProblem } from "../attachments";
+import { filesFrom, isPreviewable, newAttachmentsFor, newAttachmentsLabel, uploadName, uploadProblem } from "../attachments";
 import { initials, useApp } from "../context";
 import { fromLocalInput, RECURRENCE_LABEL, shortDateTime, toLocalInput } from "../dates";
 import { eventLine } from "../eventText";
@@ -265,6 +267,12 @@ function TaskEditor({ task, events, canEdit, viaGrant, onDeleted }: EditorProps)
 
   const assignee = users.find((u) => u.id === task.assignee.id) ?? task.assignee;
 
+  // Zurückgekommene Anhänge (zusätzlich oder geändert), die nicht von mir selbst stammen
+  const fresh = newAttachmentsFor(task.attachments, me.id);
+  const uploader = (a: Attachment) => users.find((u) => u.id === a.addedById)?.name ?? null;
+  const freshFrom = [...new Set(fresh.map(uploader))];
+  const download = (a: Attachment) => api.downloadAttachment(task.id, a.id, a.fileName).catch((e) => notify(e.message, "error"));
+
   // Anhänge: Strg+V (z. B. ein Screenshot), Ziehen und Ablegen oder „Datei anhängen“.
   const uploadFiles = async (files: File[]) => {
     if (!canEdit || files.length === 0) return;
@@ -325,6 +333,22 @@ function TaskEditor({ task, events, canEdit, viaGrant, onDeleted }: EditorProps)
             {canEdit
               ? "Über ein Einsichtsrecht: Inhalte dürfen geändert werden, Verantwortliche, Projekt und Liste nicht."
               : "Über ein Einsichtsrecht: nur lesen."}
+          </MessageBarBody>
+        </MessageBar>
+      )}
+      {done && fresh.length > 0 && (
+        <MessageBar intent="info">
+          <MessageBarBody>
+            {newAttachmentsLabel(fresh.length)}
+            {freshFrom.length === 1 && freshFrom[0] ? ` von ${freshFrom[0]}` : ""}:{" "}
+            {fresh.map((a, i) => (
+              <span key={a.id}>
+                {i > 0 && ", "}
+                <Link as="button" title={`${a.fileName} herunterladen`} onClick={() => void download(a)}>
+                  {a.fileName}
+                </Link>
+              </span>
+            ))}
           </MessageBarBody>
         </MessageBar>
       )}
@@ -495,13 +519,18 @@ function TaskEditor({ task, events, canEdit, viaGrant, onDeleted }: EditorProps)
                 <Text className={styles.attachmentName} title={a.fileName}>
                   {a.fileName}
                 </Text>
+                {fresh.includes(a) && (
+                  <Badge appearance="tint" color="brand" title={uploader(a) ? `Hochgeladen von ${uploader(a)}` : undefined}>
+                    Neu
+                  </Badge>
+                )}
                 <Caption1 className={styles.meta}>{formatSize(a.size)}</Caption1>
                 <Button
                   size="small"
                   appearance="subtle"
                   icon={<ArrowDownloadRegular />}
                   aria-label={`${a.fileName} herunterladen`}
-                  onClick={() => api.downloadAttachment(task.id, a.id, a.fileName).catch((e) => notify(e.message, "error"))}
+                  onClick={() => void download(a)}
                 />
                 {canEdit && (
                   <Button

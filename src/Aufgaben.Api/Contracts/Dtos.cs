@@ -86,7 +86,11 @@ public sealed record BulkRequest(string Action, List<int>? Ids);
 /// <summary>Done: ausgeführt. Skipped: übersprungen, weil nicht erlaubt oder nicht (mehr) vorhanden.</summary>
 public sealed record BulkResultDto(int Done, int Skipped);
 
-public sealed record AttachmentDto(int Id, string FileName, string ContentType, long Size);
+/// <summary>
+/// IsNew: nicht von der Person hochgeladen, die die Aufgabe angelegt hat, und anderer Inhalt als alles, was sie
+/// mitgegeben hat (zusätzlicher Anhang oder ausgefülltes Formular).
+/// </summary>
+public sealed record AttachmentDto(int Id, string FileName, string ContentType, long Size, int? AddedById = null, bool IsNew = false);
 
 public sealed record EventDto(long Id, string Kind, string Text, UserRef? Actor, DateTimeOffset CreatedAt);
 

@@ -424,6 +424,9 @@ namespace Aufgaben.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AddedById")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(127)
@@ -449,6 +452,8 @@ namespace Aufgaben.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AddedById");
 
                     b.HasIndex("TaskId");
 
@@ -971,6 +976,11 @@ namespace Aufgaben.Api.Data.Migrations
 
             modelBuilder.Entity("Aufgaben.Api.Data.TaskAttachment", b =>
                 {
+                    b.HasOne("Aufgaben.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("AddedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Aufgaben.Api.Data.TaskItem", null)
                         .WithMany("Attachments")
                         .HasForeignKey("TaskId")

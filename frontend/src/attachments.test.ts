@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPreviewable, MAX_UPLOAD_BYTES, uploadName, uploadProblem } from "./attachments";
+import { isPreviewable, MAX_UPLOAD_BYTES, newAttachmentsFor, newAttachmentsLabel, uploadName, uploadProblem } from "./attachments";
 
 describe("Anhänge", () => {
   const now = new Date(2026, 10, 21, 14, 5, 9);
@@ -19,6 +19,18 @@ describe("Anhänge", () => {
     expect(isPreviewable("IMAGE/JPEG")).toBe(true);
     expect(isPreviewable("image/svg+xml")).toBe(false);
     expect(isPreviewable("application/pdf")).toBe(false);
+  });
+
+  it("meldet zurückgekommene Anhänge, aber nicht der Person, die sie hochgeladen hat", () => {
+    const attachments = [
+      { id: 1, isNew: false, addedById: 1 }, // mitgegeben
+      { id: 2, isNew: true, addedById: 2 }, // ausgefüllt zurück
+      { id: 3, isNew: false, addedById: null }, // aus der Zeit davor
+    ];
+    expect(newAttachmentsFor(attachments, 1).map((a) => a.id)).toEqual([2]);
+    expect(newAttachmentsFor(attachments, 2)).toEqual([]);
+    expect(newAttachmentsLabel(1)).toBe("Neuer Anhang");
+    expect(newAttachmentsLabel(3)).toBe("3 neue Anhänge");
   });
 
   it("lehnt leere und zu große Dateien vorab ab", () => {
