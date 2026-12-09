@@ -86,7 +86,7 @@ public sealed class TeamsNotifier(GraphClient graph, IOptions<AufgabenOptions> o
 
         var payload = new
         {
-            topic = new { source = "text", value = "Aufgaben", webUrl = DeepLink(n.TaskId) },
+            topic = new { source = "text", value = AppInfo.Name, webUrl = DeepLink(n.TaskId) },
             activityType = type,
             previewText = new { content = NotificationTexts.Shorten(preview, 150) },
             templateParameters = parameters,
@@ -210,7 +210,7 @@ public sealed class MailNotifier(IOptions<AufgabenOptions> options, ILogger<Mail
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f5f5f5" style="background:#f5f5f5">
                 <tr><td align="center" style="padding:24px 12px">
                   <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:560px;max-width:100%;background:#ffffff;border:1px solid #e0e0e0;border-radius:8px">
-                    <tr><td style="padding:24px 24px 4px;{font};font-size:12px;line-height:16px;color:#616161">Aufgaben</td></tr>
+                    <tr><td style="padding:24px 24px 4px;{font};font-size:12px;line-height:16px;color:#616161">{AppInfo.Name}</td></tr>
                     <tr><td style="padding:4px 24px 16px;{font};font-size:18px;line-height:24px;color:#242424">{enc(headline)}</td></tr>
                     {bodyHtml}
                     <tr><td style="padding:0 24px 24px">

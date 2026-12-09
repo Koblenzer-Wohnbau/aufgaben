@@ -50,7 +50,7 @@ export function consentFormHtml(g: AccessGrant): string {
 <body>
   <div class="screen">Zum Drucken <strong>Strg + P</strong> drücken. Dieser Hinweis erscheint nicht auf dem Ausdruck.</div>
   <h1>Einverständniserklärung zur Einsicht in Aufgaben</h1>
-  <div class="sub">App „Aufgaben“ · Vorgang Nr. ${g.id} · erstellt am ${esc(created)}</div>
+  <div class="sub">App „Persönliche Aufgaben“ · Vorgang Nr. ${g.id} · erstellt am ${esc(created)}</div>
 
   <table>
     <tr><th>Organisation</th><td><span class="blank"></span></td></tr>
@@ -63,7 +63,7 @@ export function consentFormHtml(g: AccessGrant): string {
 
   <h2>Erklärung der betroffenen Person</h2>
   <p>Ich bin damit einverstanden, dass die oben genannte Person im angegebenen Umfang und Zeitraum Einsicht in meine
-  Aufgaben in der App „Aufgaben“ erhält. Das umfasst auch Aufgaben, die sonst nur für mich sichtbar sind
+  Aufgaben in der App „Persönliche Aufgaben“ erhält. Das umfasst auch Aufgaben, die sonst nur für mich sichtbar sind
   (persönliche Aufgaben mit Notizen, Checklisten, Kommentaren und Anhängen).</p>
   <ul>
     <li>Die Einwilligung ist freiwillig. Aus einer Verweigerung oder einem Widerruf entstehen mir keine Nachteile.</li>

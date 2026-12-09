@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
+using Aufgaben.Api;
 using Aufgaben.Api.Infrastructure;
 using Aufgaben.Api.Services;
 using Microsoft.AspNetCore.Http;
@@ -27,6 +28,7 @@ public class TeamsPackageTests
 
         Assert.Equal(AppId, m.GetProperty("id").GetString());
         Assert.Equal("1.2.3", m.GetProperty("version").GetString());
+        Assert.Equal(AppInfo.Name, m.GetProperty("name").GetProperty("short").GetString());
         Assert.Equal("Beispiel GmbH", m.GetProperty("developer").GetProperty("name").GetString());
         Assert.Equal(BaseUrl, m.GetProperty("developer").GetProperty("websiteUrl").GetString());
         Assert.Equal(ClientId, m.GetProperty("webApplicationInfo").GetProperty("id").GetString());

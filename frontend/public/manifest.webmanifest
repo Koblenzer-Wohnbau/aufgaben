@@ -1,6 +1,6 @@
 {
-  "name": "Aufgaben",
-  "short_name": "Aufgaben",
+  "name": "Persönliche Aufgaben",
+  "short_name": "Persönliche Aufgaben",
   "description": "Persönliche Aufgaben, Delegationen und Projektaufgaben, im Browser und in Teams.",
   "lang": "de",
   "start_url": "/",

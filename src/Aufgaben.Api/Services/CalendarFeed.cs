@@ -32,7 +32,7 @@ public static class CalendarFeed
         Line(sb, "PRODID:-//Aufgaben//Kalender-Feed//DE");
         Line(sb, "CALSCALE:GREGORIAN");
         Line(sb, "METHOD:PUBLISH");
-        Line(sb, "X-WR-CALNAME:Aufgaben");
+        Line(sb, $"X-WR-CALNAME:{AppInfo.Name}");
         Line(sb, "X-PUBLISHED-TTL:PT1H");
         Line(sb, "REFRESH-INTERVAL;VALUE=DURATION:PT1H");
 

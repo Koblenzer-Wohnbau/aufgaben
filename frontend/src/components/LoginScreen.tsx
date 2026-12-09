@@ -36,7 +36,7 @@ export function LoginScreen() {
     <div className={styles.page}>
       <Card className={styles.card}>
         <CheckmarkCircleRegular className={styles.logo} />
-        <Title2>Aufgaben</Title2>
+        <Title2>Persönliche Aufgaben</Title2>
         <Text>Deine Aufgaben, Delegationen und Projektaufgaben an einem Ort, im Browser und in Teams.</Text>
         {config.isLoading && <Spinner size="tiny" />}
         {config.data?.mode === "entra" && (

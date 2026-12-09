@@ -65,14 +65,14 @@ public static class TeamsBotEndpoints
         var message = TeamsBot.ReadMessage(activity, TaskAssistant.MaxInputChars);
         if (message.CommandId != TeamsBot.CommandId)
         {
-            return Message("Diese Aktion kennt die Aufgaben-App nicht. Bitte das Teams-Paket aktualisieren.");
+            return Message($"Diese Aktion kennt die App „{AppInfo.Name}“ nicht. Bitte das Teams-Paket aktualisieren.");
         }
         var user = string.IsNullOrEmpty(message.UserOid)
             ? null
             : await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.EntraOid == message.UserOid, ct);
         if (user is null || !user.IsActive)
         {
-            return Message("Dein Konto ist für Aufgaben nicht freigeschaltet. Bitte die App einmal öffnen oder die Verwaltung fragen.");
+            return Message($"Dein Konto ist für „{AppInfo.Name}“ nicht freigeschaltet. Bitte die App einmal öffnen oder die Verwaltung fragen.");
         }
 
         var id = drafts.Add(user.EntraOid, message.Text, message.From, message.SentAt, message.Link);

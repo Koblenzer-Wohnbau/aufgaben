@@ -10,12 +10,12 @@
     "termsOfUseUrl": "{{BASE_URL}}/nutzung.html"
   },
   "name": {
-    "short": "Aufgaben",
-    "full": "Aufgaben: persönlich, delegiert und im Projekt"
+    "short": "Persönliche Aufgaben",
+    "full": "Persönliche Aufgaben: eigene, delegierte und Projektaufgaben"
   },
   "description": {
     "short": "Deine Aufgaben, Delegationen und Projektaufgaben an einem Ort.",
-    "full": "Aufgaben ersetzt Zettel, Kalendereinträge und E-Mail-Erinnerungen: persönliche Aufgaben mit Mein Tag, Fälligkeiten, Erinnerungen und Wiederholungen; Delegieren mit Rückmeldung im Teams-Aktivitätsfeed; Projektaufgaben direkt im Projektkanal; Vorlagen für wiederkehrende Abläufe wie den Mieterwechsel. Funktioniert ohne Exchange Online."
+    "full": "Die App ersetzt Zettel, Kalendereinträge und E-Mail-Erinnerungen: persönliche Aufgaben mit Mein Tag, Fälligkeiten, Erinnerungen und Wiederholungen; Delegieren mit Rückmeldung im Teams-Aktivitätsfeed; Projektaufgaben direkt im Projektkanal; Vorlagen für wiederkehrende Abläufe wie den Mieterwechsel. Funktioniert ohne Exchange Online."
   },
   "icons": {
     "color": "color.png",

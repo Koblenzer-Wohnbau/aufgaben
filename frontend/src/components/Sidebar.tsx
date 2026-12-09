@@ -233,7 +233,7 @@ export function Sidebar({ route, open, overlay, online, onClose, onSettings, onA
       <div className={styles.header}>
         <CheckmarkCircleRegular className={styles.appIcon} />
         <Text weight="semibold" size={500} style={{ flex: 1 }}>
-          Aufgaben
+          Persönliche Aufgaben
         </Text>
         {overlay && <Button appearance="subtle" icon={<DismissRegular />} aria-label="Schließen" onClick={onClose} />}
       </div>

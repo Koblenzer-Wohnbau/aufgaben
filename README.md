@@ -1,4 +1,4 @@
-# Aufgaben
+# Persönliche Aufgaben
 
 **Aufgabenverwaltung für Microsoft Teams und den Browser, ohne Exchange Online.**
 

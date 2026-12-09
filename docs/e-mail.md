@@ -31,7 +31,7 @@ Aufgaben__Mail__Security=StartTls
 Aufgaben__Mail__Username=FIRMA\konto            # oder konto@example.de
 Aufgaben__Mail__Password=<Passwort des Kontos>
 Aufgaben__Mail__From=konto@example.de
-Aufgaben__Mail__FromName=Aufgaben
+Aufgaben__Mail__FromName=Persönliche Aufgaben
 Aufgaben__Mail__CertificateThumbprint=          # nur bei selbst ausgestelltem Zertifikat, siehe unten
 ```
 

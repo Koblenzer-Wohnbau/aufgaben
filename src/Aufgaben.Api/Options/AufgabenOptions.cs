@@ -98,7 +98,7 @@ public sealed class MailOptions
     public string Username { get; set; } = "";
     public string Password { get; set; } = "";
     public string From { get; set; } = "";
-    public string FromName { get; set; } = "Aufgaben";
+    public string FromName { get; set; } = AppInfo.Name;
 
     /// <summary>Optional: PEM-Datei der internen Zertifizierungsstelle für STARTTLS.</summary>
     public string CaCertificatePath { get; set; } = "";
